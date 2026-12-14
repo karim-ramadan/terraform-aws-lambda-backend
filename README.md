@@ -11,18 +11,22 @@ This Terraform module deploys a container-image AWS Lambda function behind an AP
 - Issues and DNS-validates an ACM certificate and creates the Route53 alias record.
 - Grants read access to the Secrets Manager secrets you pass by ARN.
 - Optional VPC placement, reserved concurrency and API Gateway access logs.
+- Optional permissions boundary on the execution role, for deploy roles that may only create bounded roles.
 
 ## Usage
 
 ```hcl
 module "backend" {
-  source = "github.com/karim-ramadan/terraform-aws-lambda-backend?ref=v2.0.0"
+  source = "github.com/karim-ramadan/terraform-aws-lambda-backend?ref=v2.1.0"
 
   application_name      = "my-app"
   image_uri             = "123456789012.dkr.ecr.eu-central-1.amazonaws.com/my-app:sha-abc123"
   domain_to_certificate = "api.example.com"
   top_level_domain      = "example.com"
   secret_arns           = [aws_secretsmanager_secret.app.arn]
+
+  # Only if the deploying role may create roles only with a boundary
+  permissions_boundary = "arn:aws:iam::123456789012:policy/workload-boundary"
 
   environment_variables = {
     LOG_LEVEL = "info"
@@ -69,6 +73,7 @@ REST API access logs need the account-wide API Gateway CloudWatch role
 | `provisioned_concurrency` | `number` | `0` | Provisioned concurrency on the `live` alias. |
 | `reserved_concurrency` | `number` | `-1` | Reserved concurrency (`-1` = unreserved). |
 | `vpc_config` | `object` | `null` | `{ subnet_ids, security_group_ids }` to run in a VPC. |
+| `permissions_boundary` | `string` | `null` | Permissions boundary ARN for the execution role. |
 | `response_streaming` | `bool` | `false` | Stream responses (see above). |
 | `integration_timeout_milliseconds` | `number` | `null` | Override the integration timeout (default 29000, or the function timeout with streaming). |
 | `binary_media_types` | `list(string)` | `[]` | Content types API Gateway treats as binary. |
@@ -95,7 +100,7 @@ REST API access logs need the account-wide API Gateway CloudWatch role
 
 ## Submodule `modules/lambda`
 
-The function, alias, role and log group on their own, for functions without an API (e.g. an SQS consumer). Invoke `alias.arn`, not the function, to use provisioned concurrency.
+The function, alias, role and log group on their own (it takes `permissions_boundary` too), for functions without an API (e.g. an SQS consumer). Invoke `alias.arn`, not the function, to use provisioned concurrency.
 
 ## Requirements
 

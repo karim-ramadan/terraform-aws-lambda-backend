@@ -134,6 +134,17 @@ variable "access_log_retention_days" {
   description = "Retention of the API Gateway access logs"
 }
 
+variable "permissions_boundary" {
+  type        = string
+  default     = null
+  description = "ARN of a permissions boundary for the execution role (needed when the deploying role may only create bounded roles)"
+
+  validation {
+    condition     = var.permissions_boundary == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+", var.permissions_boundary))
+    error_message = "permissions_boundary must be an IAM policy ARN (arn:aws:iam::<account>:policy/<name>)."
+  }
+}
+
 variable "tags" {
   type        = map(string)
   default     = {}

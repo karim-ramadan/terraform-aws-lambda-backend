@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.0
+
+- `permissions_boundary`: attach a permissions boundary to the execution role (root module and `modules/lambda`), for deploy roles that may only create bounded roles. Defaults to `null` (no change for existing callers); a value that isn't an IAM policy ARN is rejected at plan time.
+
+The boundary also limits what `secret_arns` and any policy you attach to `lambda_role_name` can grant: an action the boundary doesn't allow stays denied.
+
 ## v2.0.0
 
 ### Breaking
