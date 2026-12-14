@@ -63,6 +63,34 @@ run "buffered_invokes_alias" {
     condition     = length(aws_iam_role_policy.secrets_manager_read) == 0 && length(aws_cloudwatch_log_group.api_gw) == 0
     error_message = "No secrets policy or access log group unless asked for"
   }
+
+  assert {
+    condition     = module.lambda.iam_role.permissions_boundary == null
+    error_message = "No permissions boundary unless asked for"
+  }
+}
+
+run "permissions_boundary_from_root" {
+  command = plan
+
+  variables {
+    permissions_boundary = "arn:aws:iam::123456789012:policy/workload-boundary"
+  }
+
+  assert {
+    condition     = module.lambda.iam_role.permissions_boundary == "arn:aws:iam::123456789012:policy/workload-boundary"
+    error_message = "The root module passes the boundary to the execution role"
+  }
+}
+
+run "permissions_boundary_must_be_a_policy_arn" {
+  command = plan
+
+  variables {
+    permissions_boundary = "workload-boundary"
+  }
+
+  expect_failures = [var.permissions_boundary]
 }
 
 run "streaming_invokes_alias_with_response_stream" {
