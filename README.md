@@ -1,6 +1,6 @@
 # Terraform AWS Lambda Backend Module
 
-This Terraform module deploys a container-image AWS Lambda function behind an API Gateway REST API on a custom domain, with a DNS-validated ACM certificate and optional response streaming.
+This Terraform module deploys a container-image AWS Lambda function behind an API Gateway REST API, optionally on a custom domain with a DNS-validated ACM certificate, and with optional response streaming.
 
 ## Features
 
@@ -8,7 +8,7 @@ This Terraform module deploys a container-image AWS Lambda function behind an AP
 - Publishes a version on every deploy and routes traffic through an alias (`live`), so provisioned concurrency is actually used.
 - Regional REST API (`ANY /` and `ANY /{proxy+}`) with API-wide throttling.
 - Optional **response streaming** (`InvokeWithResponseStream`): first bytes reach the client immediately and requests can run up to 15 minutes instead of 29 seconds.
-- Issues and DNS-validates an ACM certificate and creates the Route53 alias record.
+- Optional custom domain: issues and DNS-validates an ACM certificate and creates the Route53 alias record. Without one the API is served on its execute-api URL.
 - Grants read access to the Secrets Manager secrets you pass by ARN.
 - Optional VPC placement, reserved concurrency and API Gateway access logs.
 - Optional permissions boundary on the execution role, for deploy roles that may only create bounded roles.
@@ -17,7 +17,7 @@ This Terraform module deploys a container-image AWS Lambda function behind an AP
 
 ```hcl
 module "backend" {
-  source = "github.com/karim-ramadan/terraform-aws-lambda-backend?ref=v2.1.0"
+  source = "github.com/karim-ramadan/terraform-aws-lambda-backend?ref=v2.2.0"
 
   application_name      = "my-app"
   image_uri             = "123456789012.dkr.ecr.eu-central-1.amazonaws.com/my-app:sha-abc123"
@@ -33,6 +33,14 @@ module "backend" {
   }
 }
 ```
+
+### Without a custom domain
+
+Leave `domain_to_certificate` and `top_level_domain` unset (or `null`). No certificate, Route53
+record or API Gateway custom domain is created, and `api_gateway_url` is the stage's execute-api URL,
+`https://<id>.execute-api.<region>.amazonaws.com/<stage_name>`. The function sees the path without
+the stage (`/users`, not `/api/users`), so the same image works with and without a domain.
+Setting a domain later adds them in place; the API and its execute-api URL stay.
 
 ### Response streaming
 
@@ -61,8 +69,8 @@ REST API access logs need the account-wide API Gateway CloudWatch role
 |------|------|---------|-------------|
 | `application_name` | `string` | n/a | Name of the function, API and role. |
 | `image_uri` | `string` | n/a | URI of the container image. |
-| `domain_to_certificate` | `string` | n/a | Domain the API is served on; a certificate is issued for it. |
-| `top_level_domain` | `string` | n/a | Route53 hosted zone of `domain_to_certificate`. |
+| `domain_to_certificate` | `string` | `null` | Domain the API is served on; a certificate is issued for it. `null`: no custom domain. |
+| `top_level_domain` | `string` | `null` | Route53 hosted zone of `domain_to_certificate` (required with it). |
 | `image_command` | `list(string)` | `null` | Overrides the image CMD (e.g. `["lambda.handler"]`). `null` runs the image's own CMD. |
 | `architectures` | `list(string)` | `["x86_64"]` | `["x86_64"]` or `["arm64"]`. |
 | `memory_size` | `number` | `512` | Memory in MB. |
@@ -77,7 +85,7 @@ REST API access logs need the account-wide API Gateway CloudWatch role
 | `response_streaming` | `bool` | `false` | Stream responses (see above). |
 | `integration_timeout_milliseconds` | `number` | `null` | Override the integration timeout (default 29000, or the function timeout with streaming). |
 | `binary_media_types` | `list(string)` | `[]` | Content types API Gateway treats as binary. |
-| `stage_name` | `string` | `"api"` | Stage name (hidden behind the custom domain). |
+| `stage_name` | `string` | `"api"` | Stage name (hidden behind the custom domain; the last path segment of the execute-api URL). |
 | `throttling_burst_limit` | `number` | `100` | API-wide burst limit. |
 | `throttling_rate_limit` | `number` | `50` | API-wide requests per second. |
 | `access_logs_enabled` | `bool` | `false` | Write access logs (needs the account CloudWatch role). |
@@ -88,14 +96,14 @@ REST API access logs need the account-wide API Gateway CloudWatch role
 
 | Name | Description |
 |------|-------------|
-| `api_gateway_url` | `https://` URL of the custom domain. |
+| `api_gateway_url` | `https://` URL of the custom domain, or the execute-api URL without one. |
 | `api_gateway_invoke_url` | Default execute-api URL of the stage. |
 | `rest_api_id` | ID of the REST API. |
 | `lambda_function_arn` | ARN of the function. |
 | `lambda_function_name` | Name of the function. |
 | `lambda_alias_arn` | ARN of the alias API Gateway invokes. |
 | `lambda_role_name` | Execution role name, to attach extra policies. |
-| `certificate_arn` | ARN of the ACM certificate. |
+| `certificate_arn` | ARN of the ACM certificate (`null` without a custom domain). |
 | `lambda` | The whole `modules/lambda` output. |
 
 ## Submodule `modules/lambda`
@@ -106,7 +114,7 @@ The function, alias, role and log group on their own (it takes `permissions_boun
 
 - Terraform >= 1.5 (>= 1.9 to run the tests)
 - AWS provider >= 6.26.0
-- A public Route53 hosted zone for `top_level_domain`
+- With a custom domain: a public Route53 hosted zone for `top_level_domain`
 
 ## Development
 

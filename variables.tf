@@ -78,12 +78,19 @@ variable "vpc_config" {
 
 variable "domain_to_certificate" {
   type        = string
-  description = "The domain name the API is served on; an SSL certificate is issued for it"
+  default     = null
+  description = "The domain name the API is served on; an SSL certificate is issued for it. null serves the API on its execute-api URL only (no certificate, DNS record or custom domain)"
 }
 
 variable "top_level_domain" {
   type        = string
-  description = "The Route53 hosted zone (TLD) associated with domain_to_certificate"
+  default     = null
+  description = "The Route53 hosted zone (TLD) associated with domain_to_certificate. Required with domain_to_certificate"
+
+  validation {
+    condition     = var.domain_to_certificate == null || var.top_level_domain != null
+    error_message = "top_level_domain is required when domain_to_certificate is set."
+  }
 }
 
 variable "response_streaming" {
