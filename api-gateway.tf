@@ -120,9 +120,11 @@ resource "aws_cloudwatch_log_group" "api_gw" {
   tags              = var.tags
 }
 
+# Custom domain (only with domain_to_certificate)
 resource "aws_api_gateway_domain_name" "this" {
+  count                    = local.custom_domain ? 1 : 0
   domain_name              = var.domain_to_certificate
-  regional_certificate_arn = aws_acm_certificate_validation.this.certificate_arn
+  regional_certificate_arn = aws_acm_certificate_validation.this[0].certificate_arn
   security_policy          = "TLS_1_2"
   tags                     = var.tags
 
@@ -131,23 +133,41 @@ resource "aws_api_gateway_domain_name" "this" {
   }
 }
 
-//Used to connect the custom domain to the api gateway stage
+# Connects the custom domain to the stage, at the domain's root
 resource "aws_api_gateway_base_path_mapping" "this" {
+  count       = local.custom_domain ? 1 : 0
   api_id      = aws_api_gateway_rest_api.this.id
   stage_name  = aws_api_gateway_stage.this.stage_name
-  domain_name = aws_api_gateway_domain_name.this.domain_name
+  domain_name = aws_api_gateway_domain_name.this[0].domain_name
 }
 
 resource "aws_route53_record" "this" {
-  name    = aws_api_gateway_domain_name.this.domain_name
+  count   = local.custom_domain ? 1 : 0
+  name    = aws_api_gateway_domain_name.this[0].domain_name
   type    = "A"
-  zone_id = data.aws_route53_zone.this.zone_id
+  zone_id = data.aws_route53_zone.this[0].zone_id
 
   alias {
     evaluate_target_health = true
-    name                   = aws_api_gateway_domain_name.this.regional_domain_name
-    zone_id                = aws_api_gateway_domain_name.this.regional_zone_id
+    name                   = aws_api_gateway_domain_name.this[0].regional_domain_name
+    zone_id                = aws_api_gateway_domain_name.this[0].regional_zone_id
   }
+}
+
+# v2.1.0 and earlier always created these; the domain is now optional
+moved {
+  from = aws_api_gateway_domain_name.this
+  to   = aws_api_gateway_domain_name.this[0]
+}
+
+moved {
+  from = aws_api_gateway_base_path_mapping.this
+  to   = aws_api_gateway_base_path_mapping.this[0]
+}
+
+moved {
+  from = aws_route53_record.this
+  to   = aws_route53_record.this[0]
 }
 
 resource "aws_lambda_permission" "api_gw" {

@@ -25,6 +25,13 @@ mock_provider "aws" {
     }
   }
 
+  mock_resource "aws_api_gateway_stage" {
+    override_during = plan
+    defaults = {
+      invoke_url = "https://abc123.execute-api.eu-central-1.amazonaws.com/api"
+    }
+  }
+
   mock_resource "aws_lambda_alias" {
     override_during = plan
     defaults = {
@@ -144,4 +151,58 @@ run "provisioned_concurrency_on_alias" {
     condition     = length(aws_lambda_function.this.image_config) == 0
     error_message = "Without image_command the image's own CMD runs"
   }
+}
+
+run "custom_domain" {
+  command = plan
+
+  assert {
+    condition     = length(aws_acm_certificate.this) == 1 && length(aws_api_gateway_domain_name.this) == 1 && length(aws_api_gateway_base_path_mapping.this) == 1 && length(aws_route53_record.this) == 1
+    error_message = "A domain gets a certificate, a custom domain, a base path mapping and an alias record"
+  }
+
+  assert {
+    condition     = output.api_gateway_url == "https://api.example.com"
+    error_message = "With a domain the API URL is the custom domain"
+  }
+}
+
+# Without a domain: no certificate, DNS or custom domain; the URL is the stage's execute-api URL
+run "no_custom_domain" {
+  command = plan
+
+  variables {
+    domain_to_certificate = null
+    top_level_domain      = null
+  }
+
+  assert {
+    condition = (
+      length(aws_acm_certificate.this) == 0 && length(aws_acm_certificate_validation.this) == 0 &&
+      length(aws_route53_record.validation) == 0 && length(data.aws_route53_zone.this) == 0 &&
+      length(aws_api_gateway_domain_name.this) == 0 && length(aws_api_gateway_base_path_mapping.this) == 0 &&
+      length(aws_route53_record.this) == 0
+    )
+    error_message = "No domain: no certificate, zone lookup, DNS record or custom domain"
+  }
+
+  assert {
+    condition     = output.api_gateway_url == "https://abc123.execute-api.eu-central-1.amazonaws.com/api" && output.certificate_arn == null
+    error_message = "No domain: the API URL falls back to the stage's execute-api URL"
+  }
+
+  assert {
+    condition     = length(aws_api_gateway_integration.this) == 2 && aws_lambda_permission.api_gw.qualifier == "live"
+    error_message = "The API itself is unchanged without a domain"
+  }
+}
+
+run "domain_needs_its_zone" {
+  command = plan
+
+  variables {
+    top_level_domain = null
+  }
+
+  expect_failures = [var.top_level_domain]
 }

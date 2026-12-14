@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.2.0
+
+### Added
+
+- The custom domain is optional: `domain_to_certificate` and `top_level_domain` default to `null`, which skips the ACM certificate, its validation records, the Route53 alias record, the API Gateway custom domain and the base path mapping. `api_gateway_url` then returns the stage's execute-api URL and `certificate_arn` is `null`.
+- `top_level_domain` is validated: it is required when `domain_to_certificate` is set.
+
+### Upgrading
+
+No change for callers that set a domain. Those resources moved to `[0]` addresses; `moved` blocks carry the state over, so the plan shows no replacement.
+
 ## v2.1.0
 
 - `permissions_boundary`: attach a permissions boundary to the execution role (root module and `modules/lambda`), for deploy roles that may only create bounded roles. Defaults to `null` (no change for existing callers); a value that isn't an IAM policy ARN is rejected at plan time.
